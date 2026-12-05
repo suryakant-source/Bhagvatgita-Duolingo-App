@@ -46,7 +46,8 @@
       today: d === today
     }));
     const max = Math.max(gameState.dailyGoal, ...rows.map((r) => r.xp));
-    return { rows, max, total: rows.reduce((a, r) => a + r.xp, 0) };
+    const practiced = days.filter((d) => gameState.activeDays.includes(d) || gameState.freezeDays.includes(d)).length;
+    return { rows, max, practiced, total: rows.reduce((a, r) => a + r.xp, 0) };
   });
 
   const levelOf = (a: Achievement) => a.tiers.filter((t) => a.value >= t).length;
@@ -111,7 +112,7 @@
             </div>
           {/each}
         </div>
-        <p class="text-xs font-bold text-text-muted mt-3">Gold bars mark days you hit your {gameState.dailyGoal} XP goal.</p>
+        <p class="text-xs font-bold text-text-muted mt-3"><span data-testid="week-days">{week.practiced} of 7 days practiced.</span> Gold bars mark days you hit your {gameState.dailyGoal} XP goal.</p>
       </div>
     </section>
 
