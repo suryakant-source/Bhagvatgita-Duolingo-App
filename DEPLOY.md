@@ -30,6 +30,8 @@ The backend is Supabase (auth + progress sync). Total setup is about 15 minutes,
    - `PUBLIC_SUPABASE_URL` = your Project URL
    - `PUBLIC_SUPABASE_ANON_KEY` = your anon public key
 4. **Save and Deploy.** Every push to `main` redeploys automatically.
+   (Client-side routes like `/lesson/bg-2-47` work out of the box: Pages falls back to the
+   root `index.html` when no static file matches, and this app has no top-level `404.html`.)
 5. Optional: **Custom domains** in the Pages project to attach your own domain
    (free SSL, DNS stays on Cloudflare).
 
