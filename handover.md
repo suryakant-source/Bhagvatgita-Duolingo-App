@@ -1,6 +1,14 @@
 ﻿# Handover
 
-Mobile-first, Duolingo-style Bhagavad Gita learning app. SvelteKit 5 (runes) + Tailwind v4, deployed on Vercel (`adapter-auto`, `engines.node: 20.x`). No backend: all progress is in `localStorage` (`gita_game_state`). Git HEAD at time of writing: `317ba45`, working tree clean.
+Mobile-first, Duolingo-style Bhagavad Gita learning app.
+
+> **2026-12-05 update (cloud + habit loop):**
+> - **Backend**: optional Supabase. `src/lib/supabase/client.ts` (env-gated on `PUBLIC_SUPABASE_URL` / `PUBLIC_SUPABASE_ANON_KEY` — absent means local-only), `src/lib/supabase/sync.svelte.ts` (magic-link auth, offline-first newest-wins sync of the whole game state to the `progress` table, debounced push via `src/lib/state/saveBus.ts`, `cloudSync` reactive status). Schema + RLS: `supabase/schema.sql` (owner runs it). Sign-in UI: `AccountCard.svelte` in Settings.
+> - **gameState additions**: `streakFreezes` (cap `MAX_STREAK_FREEZES = 2`), `freezeDays`, `streakGoal`, `brokenStreak`, `streakKeptUntil`, `heartsUpdatedAt`, `stateUpdatedAt` (sync clock), `serialize()`, `applyRemoteState()`, `reconcileStreak()` (silent freeze deploy / break recording on load), `reconcileHearts()` (1 heart per `HEART_REGEN_MS` = 4h), `perfectWeek`, `nextMilestone`, `setStreakGoal()`. `recordActivity()` returns `{extended, milestone?, earnBackRestored?, freezeRefilled?}`; `SessionResult` carries them to `CompleteFlow` → `StreakCelebration`.
+> - **Habit loop**: Streak Freezes (auto-deployed, snowflake in `WeekCalendar`, refilled at milestones and by claiming all 4 daily quests), milestone chests at `STREAK_MILESTONES`, Earn Back (return ≤1 day after a break restores the streak), streak-goal commitment step in onboarding (`streakGoal` stage), milestone share card (`utils/shareCard.ts`, canvas PNG + Web Share/download), heart regen countdown in the hearts panel.
+> - **Deploy**: static SPA — `adapter-static` with `200.html` fallback, `src/routes/+layout.ts` sets `ssr = false`. Cloudflare Pages: build `npm run build`, output `build` — full steps in `DEPLOY.md`. CI: `.github/workflows/ci.yml` (check + build on Node 22).
+> - New-code gotcha: runes (`$state`) only compile in `.svelte.ts` modules — the sync module is `sync.svelte.ts` for that reason.
+ SvelteKit 5 (runes) + Tailwind v4, deployed on Vercel (`adapter-auto`, `engines.node: 20.x`). No backend: all progress is in `localStorage` (`gita_game_state`). Git HEAD at time of writing: `317ba45`, working tree clean.
 
 Run: `npm run dev` · type-check: `npm run check` (0 errors / 0 warnings at last run).
 
