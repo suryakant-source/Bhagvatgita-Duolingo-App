@@ -2,6 +2,7 @@
   import { gameState, dateKey, addDays } from '$lib/state/gameState.svelte';
   import { planById } from '$lib/data/onboarding';
   import Icon, { type IconName } from '$lib/components/Icon.svelte';
+  import { gitaData } from '$lib/data/gitaData';
   import Mascot from '$lib/components/Mascot.svelte';
 
   const joined = $derived(
@@ -34,6 +35,15 @@
     { title: 'Wordsmith', icon: 'star', color: 'var(--color-info)', value: wordsLearned, tiers: [10, 25, 50, 100, 200], describe: (n) => `Learn ${n} words` },
     { title: 'Reflective', icon: 'pencil', color: 'var(--color-accent)', value: reflections, tiers: [1, 3, 5, 10, 25], describe: (n) => `Write ${n} reflection${n === 1 ? '' : 's'}` }
   ]);
+
+  // A learned verse to revisit today: one per day, stable through the day, cycling through what's learned
+  const verseOfDay = $derived.by(() => {
+    const learned = new Set(gameState.versesLearned);
+    const all = gitaData.chapters.flatMap((c) => c.sections.flatMap((s) => s.lessons)).filter((l) => learned.has(l.id));
+    if (!all.length) return null;
+    const dayNumber = Math.floor(new Date(dateKey() + 'T00:00:00').getTime() / 86_400_000);
+    return all[dayNumber % all.length];
+  });
 
   // Last 7 days of XP, today on the right
   const week = $derived.by(() => {
@@ -80,6 +90,16 @@
   </div>
 
   <div class="px-4 py-6 flex flex-col gap-8">
+    {#if verseOfDay}
+      <section>
+        <h3 class="text-xl font-black mb-3">Verse to revisit</h3>
+        <div class="card p-4" data-testid="verse-of-day">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-text-muted">{verseOfDay.verseRef} · {verseOfDay.title}</p>
+          <p class="mt-2 text-base font-bold leading-snug">{verseOfDay.translation}</p>
+        </div>
+      </section>
+    {/if}
+
     <!-- Statistics -->
     <section>
       <h3 class="text-xl font-black mb-3">Statistics</h3>
