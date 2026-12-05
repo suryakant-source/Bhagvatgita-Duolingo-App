@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { gameState } from '$lib/state/gameState.svelte';
+  import { gameState, dateKey, addDays } from '$lib/state/gameState.svelte';
   import { planById } from '$lib/data/onboarding';
   import Icon, { type IconName } from '$lib/components/Icon.svelte';
   import Mascot from '$lib/components/Mascot.svelte';
@@ -33,6 +33,20 @@
     { title: 'Wordsmith', icon: 'star', color: 'var(--color-info)', value: wordsLearned, tiers: [10, 25, 50, 100, 200], describe: (n) => `Learn ${n} words` },
     { title: 'Reflective', icon: 'pencil', color: 'var(--color-accent)', value: reflections, tiers: [1, 3, 5, 10, 25], describe: (n) => `Write ${n} reflection${n === 1 ? '' : 's'}` }
   ]);
+
+  // Last 7 days of XP, today on the right
+  const week = $derived.by(() => {
+    const today = dateKey();
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+    const rows = days.map((d) => ({
+      d,
+      xp: gameState.xpLog[d] ?? 0,
+      label: new Date(d + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'narrow' }),
+      today: d === today
+    }));
+    const max = Math.max(gameState.dailyGoal, ...rows.map((r) => r.xp));
+    return { rows, max, total: rows.reduce((a, r) => a + r.xp, 0) };
+  });
 
   const levelOf = (a: Achievement) => a.tiers.filter((t) => a.value >= t).length;
 </script>
@@ -77,6 +91,26 @@
             </div>
           </div>
         {/each}
+      </div>
+    </section>
+
+    <!-- This week -->
+    <section>
+      <div class="flex items-baseline justify-between mb-3">
+        <h3 class="text-xl font-black">This week</h3>
+        <span class="text-sm font-extrabold text-gold-dark dark:text-gold tabular-nums" data-testid="week-total">{week.total} XP</span>
+      </div>
+      <div class="card p-4">
+        <div class="flex items-end justify-between gap-2 h-28">
+          {#each week.rows as r}
+            <div class="flex-1 flex flex-col items-center justify-end h-full gap-1.5">
+              <div class="w-full rounded-lg {r.xp >= gameState.dailyGoal ? 'bg-gold' : r.xp > 0 ? 'bg-gold/50' : 'bg-border-warm'}"
+                style="height: {r.xp > 0 ? Math.max(8, (r.xp / week.max) * 100) : 6}%"></div>
+              <span class="text-xs font-black {r.today ? 'text-text' : 'text-text-muted'}">{r.label}</span>
+            </div>
+          {/each}
+        </div>
+        <p class="text-xs font-bold text-text-muted mt-3">Gold bars mark days you hit your {gameState.dailyGoal} XP goal.</p>
       </div>
     </section>
 

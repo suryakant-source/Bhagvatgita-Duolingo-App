@@ -166,6 +166,8 @@ class GameState {
   brokenStreak = $state<{ count: number; date: string } | null>(null);
   /** Last day the streak chain was alive, by practice or by freeze */
   streakKeptUntil = $state<string | null>(null);
+  /** XP earned per day (YYYY-MM-DD), last 28 days — feeds the profile's weekly chart */
+  xpLog = $state<Record<string, number>>({});
   /** When hearts last dropped/refilled; regeneration is counted from this */
   heartsUpdatedAt = $state(0);
   /** Missed days a freeze just protected (set on load, shown once, not persisted) */
@@ -236,6 +238,7 @@ class GameState {
         this.streakFreezes = Math.min(MAX_STREAK_FREEZES, parsed.streakFreezes ?? 1);
         this.freezeDays = parsed.freezeDays ?? [];
         this.streakGoal = parsed.streakGoal ?? null;
+        this.xpLog = parsed.xpLog ?? {};
         this.brokenStreak = parsed.brokenStreak ?? null;
         this.streakKeptUntil = parsed.streakKeptUntil ?? null;
         this.heartsUpdatedAt = parsed.heartsUpdatedAt ?? 0;
@@ -280,6 +283,7 @@ class GameState {
       streakFreezes: this.streakFreezes,
       freezeDays: $state.snapshot(this.freezeDays),
       streakGoal: this.streakGoal,
+      xpLog: $state.snapshot(this.xpLog),
       brokenStreak: $state.snapshot(this.brokenStreak),
       streakKeptUntil: this.streakKeptUntil,
       heartsUpdatedAt: this.heartsUpdatedAt,
@@ -495,6 +499,10 @@ class GameState {
     const before = this.daily.xp;
     this.daily.xp += amount;
     this.xp += amount;
+    const day = dateKey();
+    const log = { ...this.xpLog, [day]: (this.xpLog[day] ?? 0) + amount };
+    const keep = Object.keys(log).sort().slice(-28);
+    this.xpLog = Object.fromEntries(keep.map((k) => [k, log[k]]));
     this.saveState();
     return before < this.dailyGoal && this.daily.xp >= this.dailyGoal;
   }
