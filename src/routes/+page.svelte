@@ -111,6 +111,21 @@
 
 <TopStatsBar />
 
+{#if gameState.freezeNotice}
+  <!-- A Streak Freeze fired while the learner was away — told once, retroactively -->
+  <div class="mx-4 mt-3 card p-4 border-info/50! bg-info/5 flex items-center gap-3 animate-pop-in">
+    <span class="text-2xl shrink-0">❄️</span>
+    <p class="flex-1 text-sm font-black">
+      A Streak Freeze protected your {gameState.streak} day streak
+      {gameState.freezeNotice.length > 1 ? `over ${gameState.freezeNotice.length} missed days` : 'yesterday'}.
+      <span class="block text-xs font-bold text-text-muted mt-0.5">
+        {gameState.streakFreezes > 0 ? `${gameState.streakFreezes} freeze${gameState.streakFreezes > 1 ? 's' : ''} left.` : 'No freezes left. Milestones and daily quests refill them.'}
+      </span>
+    </p>
+    <button type="button" class="btn btn-ghost px-3! min-h-9! text-sm!" onclick={() => gameState.dismissFreezeNotice()}>OK</button>
+  </div>
+{/if}
+
 <div class="flex-1 overflow-y-auto scrollbar-none relative">
   {#if selected}
     <button type="button" aria-label="Close" class="fixed inset-0 z-20 cursor-default" onclick={() => (selected = null)}></button>

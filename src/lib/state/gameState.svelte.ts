@@ -164,6 +164,8 @@ class GameState {
   streakKeptUntil = $state<string | null>(null);
   /** When hearts last dropped/refilled; regeneration is counted from this */
   heartsUpdatedAt = $state(0);
+  /** Missed days a freeze just protected (set on load, shown once, not persisted) */
+  freezeNotice = $state<string[] | null>(null);
   /** Wall-clock of the last local save; the cloud sync's newest-wins clock. Not reactive. */
   stateUpdatedAt = 0;
 
@@ -194,6 +196,7 @@ class GameState {
   }
 
   loadState() {
+
     if (!browser) return;
     try {
       const saved = localStorage.getItem('gita_game_state');
@@ -281,6 +284,7 @@ class GameState {
   }
 
   saveState() {
+
     if (!browser) return;
     try {
       this.stateUpdatedAt = Date.now();
@@ -333,7 +337,17 @@ class GameState {
       if (this.lastActiveDate && daysBetween(this.lastActiveDate, today) > 1) this.saveState();
     } else {
       this.streakKeptUntil = kept;
-      if (deployed) this.saveState();
+      if (deployed) {
+        // Tell the learner once, retroactively — the freeze fired while they were away
+        const missed: string[] = [];
+        let d = this.lastActiveDate;
+        while (daysBetween(d, kept) > 0) {
+          d = addDays(d, 1);
+          if (this.freezeDays.includes(d)) missed.push(d);
+        }
+        if (missed.length) this.freezeNotice = missed;
+        this.saveState();
+      }
     }
   }
 
@@ -384,6 +398,10 @@ class GameState {
   setDailyGoal(xp: number) {
     this.dailyGoal = xp;
     this.saveState();
+  }
+
+  dismissFreezeNotice() {
+    this.freezeNotice = null;
   }
 
   /** The 7/14/30-day commitment from onboarding (or Settings) */
