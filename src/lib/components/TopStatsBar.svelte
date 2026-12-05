@@ -39,7 +39,20 @@
 
     <button type="button" onclick={() => toggle('xp')} aria-label="Experience points"
       class="flex items-center gap-1.5 px-2 py-1 rounded-xl {open === 'xp' ? 'bg-bg-surface-alt' : ''}">
-      <Icon name="bolt" class="w-6 h-6 text-gold" />
+      <!-- Daily-goal ring around the bolt, visible at a glance like Duolingo's -->
+      <span class="relative w-7 h-7 flex items-center justify-center">
+        <svg viewBox="0 0 32 32" class="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+          <circle cx="16" cy="16" r="13.5" fill="none" stroke="var(--color-border-warm)" stroke-width="3.5" />
+          <circle cx="16" cy="16" r="13.5" fill="none" stroke="var(--color-gold)" stroke-width="3.5"
+            stroke-linecap="round" stroke-dasharray="84.8" stroke-dashoffset={84.8 - (84.8 * goalPct) / 100}
+            class="transition-[stroke-dashoffset] duration-500" />
+        </svg>
+        {#if goalPct >= 100}
+          <Icon name="check" class="w-4 h-4 text-gold relative" />
+        {:else}
+          <Icon name="bolt" class="w-4 h-4 text-gold relative" />
+        {/if}
+      </span>
       <span class="font-black text-base tabular-nums text-gold-dark dark:text-gold">{gameState.xp}</span>
     </button>
 
