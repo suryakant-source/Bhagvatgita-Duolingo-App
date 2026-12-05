@@ -71,6 +71,9 @@ const PRACTICE_XP = 15;
 /** Streak Freeze: silently protects the streak over a missed day. Small cap on purpose —
  *  bounded forgiveness keeps the streak meaningful (Duolingo caps free users at 2). */
 export const MAX_STREAK_FREEZES = 2;
+/** Hearts regenerate over time when below full (Duolingo-style: roughly one every few hours) */
+export const HEART_REGEN_MS = 4 * 60 * 60 * 1000;
+export const MAX_HEARTS = 5;
 /** Streak counts that get the full celebration and a freeze refill */
 export const STREAK_MILESTONES = [7, 14, 30, 50, 100, 200, 365, 500, 730, 1000];
 
@@ -159,6 +162,8 @@ class GameState {
   brokenStreak = $state<{ count: number; date: string } | null>(null);
   /** Last day the streak chain was alive, by practice or by freeze */
   streakKeptUntil = $state<string | null>(null);
+  /** When hearts last dropped/refilled; regeneration is counted from this */
+  heartsUpdatedAt = $state(0);
   /** Wall-clock of the last local save; the cloud sync's newest-wins clock. Not reactive. */
   stateUpdatedAt = 0;
 
@@ -226,6 +231,7 @@ class GameState {
         this.streakGoal = parsed.streakGoal ?? null;
         this.brokenStreak = parsed.brokenStreak ?? null;
         this.streakKeptUntil = parsed.streakKeptUntil ?? null;
+        this.heartsUpdatedAt = parsed.heartsUpdatedAt ?? 0;
         this.stateUpdatedAt = parsed.stateUpdatedAt ?? 0;
 
         // Older saves stored Date.toDateString(); normalize to YYYY-MM-DD
@@ -234,6 +240,7 @@ class GameState {
           last && !/^\d{4}-\d{2}-\d{2}$/.test(last) ? dateKey(new Date(last)) : last;
 
         this.reconcileStreak();
+        this.reconcileHearts();
       }
     } catch (e) {
       console.error('Failed to load game state:', e);
@@ -268,6 +275,7 @@ class GameState {
       streakGoal: this.streakGoal,
       brokenStreak: $state.snapshot(this.brokenStreak),
       streakKeptUntil: this.streakKeptUntil,
+      heartsUpdatedAt: this.heartsUpdatedAt,
       stateUpdatedAt: this.stateUpdatedAt
     };
   }
@@ -431,13 +439,32 @@ class GameState {
   decrementHeart() {
     if (this.hearts > 0) {
       this.hearts--;
+      this.heartsUpdatedAt = Date.now();
       this.saveState();
     }
   }
 
   refillHearts() {
-    this.hearts = 5;
+    this.hearts = MAX_HEARTS;
+    this.heartsUpdatedAt = Date.now();
     this.saveState();
+  }
+
+  /** Regenerate hearts for time passed (one per HEART_REGEN_MS), counted from heartsUpdatedAt. */
+  private reconcileHearts() {
+    if (this.hearts >= MAX_HEARTS) return;
+    const from = this.heartsUpdatedAt || Date.now();
+    const regained = Math.floor((Date.now() - from) / HEART_REGEN_MS);
+    if (regained <= 0) return;
+    this.hearts = Math.min(MAX_HEARTS, this.hearts + regained);
+    this.heartsUpdatedAt = this.hearts >= MAX_HEARTS ? 0 : from + regained * HEART_REGEN_MS;
+    this.saveState();
+  }
+
+  /** Milliseconds until the next heart regenerates (0 when full) */
+  get nextHeartInMs(): number {
+    if (this.hearts >= MAX_HEARTS || !this.heartsUpdatedAt) return 0;
+    return Math.max(0, this.heartsUpdatedAt + HEART_REGEN_MS - Date.now());
   }
 
   /** Returns true when this award is the one that crosses today's goal. */
@@ -633,6 +660,7 @@ class GameState {
 
   resetState() {
     this.hearts = 5;
+    this.heartsUpdatedAt = 0;
     this.xp = 0;
     this.streak = 0;
     this.completedLessons = [];

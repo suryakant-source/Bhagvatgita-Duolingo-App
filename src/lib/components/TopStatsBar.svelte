@@ -117,6 +117,11 @@
         <p class="text-sm text-text-muted text-center mt-2">
           {gameState.hearts >= 5 ? 'You have full hearts. Keep on learning!' : 'You lose a heart for each mistake in a lesson.'}
         </p>
+        {#if gameState.hearts < 5 && gameState.nextHeartInMs > 0}
+          <p class="text-xs font-extrabold text-center mt-1 text-info">
+            Next heart in {Math.floor(gameState.nextHeartInMs / 3600000)}h {String(Math.floor((gameState.nextHeartInMs % 3600000) / 60000)).padStart(2, '0')}m
+          </p>
+        {/if}
         <button
           type="button"
           class="btn btn-secondary w-full mt-4"
