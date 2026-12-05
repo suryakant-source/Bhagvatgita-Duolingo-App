@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { goto } from '$app/navigation';
-  import { gameState, VERSE_XP, REPLAY_XP, PHILOSOPHY_XP, PHILOSOPHY_REPLAY_XP } from '$lib/state/gameState.svelte';
+  import { gameState, dateKey, VERSE_XP, REPLAY_XP, PHILOSOPHY_XP, PHILOSOPHY_REPLAY_XP } from '$lib/state/gameState.svelte';
   import { PRELUDE_ID, isPhilosophyOnlySection, pathChaptersFor, philosophySummary } from '$lib/data/philosophy';
   import { JOURNEY_PAGES, JOURNEY_PAGE_COUNT } from '$lib/data/journey';
   import type { Lesson, Section } from '$lib/data/gitaData';
@@ -123,6 +123,17 @@
       </span>
     </p>
     <button type="button" class="btn btn-ghost px-3! min-h-9! text-sm!" onclick={() => gameState.dismissFreezeNotice()}>OK</button>
+  </div>
+{/if}
+
+{#if gameState.streak > 0 && gameState.lastActiveDate !== dateKey() && !gameState.freezeNotice}
+  <!-- Streak-at-risk nudge: loss aversion is the strongest pull in Duolingo's habit loop -->
+  <div class="mx-4 mt-3 card p-3 flex items-center gap-3 border-streak/50! bg-streak/5" data-testid="streak-risk">
+    <Icon name="flame" class="w-7 h-7 text-streak shrink-0" />
+    <p class="flex-1 text-sm font-black">
+      Your {gameState.streak} day streak is waiting.
+      <span class="block text-xs font-bold text-text-muted mt-0.5">Finish one verse today to keep it going.</span>
+    </p>
   </div>
 {/if}
 
