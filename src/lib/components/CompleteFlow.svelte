@@ -97,6 +97,12 @@
       {@render statCard(summary.seconds <= 150 ? 'Speedy' : 'Committed', 'var(--color-info)', 'clock', formatTime(summary.seconds))}
     </div>
 
+    {#if sessionResult.perfect}
+      <p class="mt-6 flex items-center gap-2 text-gold-dark dark:text-gold font-black text-base animate-pop-in">
+        <Icon name="star" class="w-5 h-5" /> Perfect verse! +5 bonus XP
+      </p>
+    {/if}
+
     {#if sessionResult.goalJustMet}
       <p class="mt-6 flex items-center gap-2 text-success font-black text-base animate-pop-in">
         <Icon name="check" class="w-5 h-5" /> Daily goal reached!

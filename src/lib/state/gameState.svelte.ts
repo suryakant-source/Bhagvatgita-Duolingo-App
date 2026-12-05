@@ -45,6 +45,8 @@ export interface SessionResult {
   freezeRefilled?: boolean;
   /** A broken streak was restored through Earn Back (returned quickly after the break) */
   earnBackRestored?: boolean;
+  /** The verse was finished without missing a word (earns PERFECT_BONUS_XP) */
+  perfect?: boolean;
 }
 
 // Review interval (days) per memory strength: frequent review right after learning,
@@ -63,6 +65,8 @@ export const DAILY_GOAL_OPTIONS = [
 /** XP for finishing a verse's journey the first time, and for every replay after that */
 export const VERSE_XP = 50;
 export const REPLAY_XP = 15;
+/** Bonus for finishing a verse without missing a single word */
+export const PERFECT_BONUS_XP = 5;
 /** Philosophy mode's shorter verse session: first time, then every replay */
 export const PHILOSOPHY_XP = 30;
 export const PHILOSOPHY_REPLAY_XP = 10;
@@ -590,9 +594,10 @@ class GameState {
     this.daily.lessons += 1;
     if (first) this.daily.newLessons += 1;
     const streak = this.recordActivity();
-    const xpEarned = first ? VERSE_XP : REPLAY_XP;
+    const perfect = missed.length === 0;
+    const xpEarned = (first ? VERSE_XP : REPLAY_XP) + (perfect ? PERFECT_BONUS_XP : 0);
     const goalJustMet = this.addXP(xpEarned);
-    return { xpEarned, streakExtended: streak.extended, goalJustMet, ...streak };
+    return { xpEarned, streakExtended: streak.extended, goalJustMet, perfect, ...streak };
   }
 
   /** Records a finished philosophy session. No words are taught there, so word memory is left alone. */
