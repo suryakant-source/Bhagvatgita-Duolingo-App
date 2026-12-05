@@ -74,11 +74,27 @@
             <p class="text-sm text-text-muted mt-0.5">
               {streakActiveToday ? "You've practiced today. See you tomorrow!" : 'Do a lesson today to extend your streak!'}
             </p>
+            {#if gameState.streakGoal && gameState.streak < gameState.streakGoal}
+              <p class="text-xs font-extrabold text-streak mt-1">{gameState.streakGoal - gameState.streak} days to your {gameState.streakGoal}-day goal</p>
+            {:else if gameState.nextMilestone}
+              <p class="text-xs font-extrabold text-text-muted mt-1">{gameState.nextMilestone - gameState.streak} days to the {gameState.nextMilestone}-day milestone</p>
+            {/if}
           </div>
           <Icon name="flame" class="w-14 h-14 {streakActiveToday ? 'text-streak' : 'text-node-locked-edge'}" />
         </div>
         <div class="card p-4 mt-4">
-          <WeekCalendar activeDays={gameState.activeDays} />
+          <WeekCalendar activeDays={gameState.activeDays} freezeDays={gameState.freezeDays} />
+        </div>
+        <div class="card p-4 mt-3 flex items-center gap-3">
+          <span class="text-2xl leading-none">❄️</span>
+          <div class="flex-1">
+            <p class="font-black text-sm">Streak Freezes · {gameState.streakFreezes} of 2</p>
+            <p class="text-xs font-bold text-text-muted">
+              {gameState.streakFreezes > 0
+                ? 'A freeze automatically protects your streak if you miss a day. Milestones refill them.'
+                : 'None left — reach a streak milestone to refill.'}
+            </p>
+          </div>
         </div>
       {:else if open === 'xp'}
         <p class="text-xs font-extrabold uppercase tracking-wider text-text-muted">Daily goal</p>

@@ -5,6 +5,7 @@
   import { pathChaptersFor } from '$lib/data/philosophy';
   import { JOURNEY_PAGE_COUNT } from '$lib/data/journey';
   import Icon from '$lib/components/Icon.svelte';
+  import AccountCard from '$lib/components/AccountCard.svelte';
 
   const PRACTICE_STYLES: { value: PracticePreference; label: string }[] = [
     { value: 'listening', label: 'Listening' },
@@ -131,6 +132,11 @@
         </div>
       {/if}
     </div>
+  </section>
+
+  <section>
+    <h2 class="text-sm font-extrabold uppercase tracking-wider text-text-muted mb-2">Account &amp; sync</h2>
+    <AccountCard />
   </section>
 
   <section>

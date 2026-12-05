@@ -22,7 +22,7 @@
     onComplete: (profile: OnboardingProfile) => void;
   }>();
 
-  type Stage = 'welcome' | 'chooseMode' | 'chooseDifficulty' | 'question' | 'recommend' | 'choosePlan' | 'customTime';
+  type Stage = 'welcome' | 'chooseMode' | 'chooseDifficulty' | 'question' | 'recommend' | 'choosePlan' | 'customTime' | 'streakGoal';
 
   // Colors for each tier's badge; the copy lives in DIFFICULTY_TIERS so Settings shows the same wording
   const BADGE_COLORS: Record<DifficultyTier, string> = {
@@ -39,12 +39,20 @@
   // Where "Custom" was chosen from, so the back button on the minutes screen returns correctly
   let customFrom = $state<'recommend' | 'choosePlan'>('recommend');
   let pendingPlan = $state<OnboardingProfile['plan'] | null>(null);
+  // The Duolingo-style commitment: a 7/14/30-day streak goal, chosen before the first lesson
+  let selectedStreakGoal = $state<number>(7);
 
   const question = $derived(ONBOARDING_QUESTIONS[qIndex]);
   const currentAnswer = $derived((answers as Record<string, string>)[question?.key]);
 
   // Welcome counts as step 0, mode as step 1, difficulty as step 2, questions, then plan
-  const totalSteps = ONBOARDING_QUESTIONS.length + 3;
+  const totalSteps = ONBOARDING_QUESTIONS.length + 4;
+  const STREAK_GOAL_OPTIONS = [
+    { days: 7, label: 'Good start' },
+    { days: 14, label: 'Building' },
+    { days: 30, label: 'Committed' }
+  ];
+
   const progress = $derived(
     stage === 'welcome'
       ? 0
@@ -101,7 +109,7 @@
       customFrom = 'recommend';
       stage = 'customTime';
     } else {
-      finish();
+      stage = 'streakGoal';
     }
   }
 
@@ -112,8 +120,13 @@
       customFrom = 'choosePlan';
       stage = 'customTime';
     } else {
-      finish();
+      stage = 'streakGoal';
     }
+  }
+
+  function confirmStreakGoal() {
+    gameState.setStreakGoal(selectedStreakGoal);
+    finish();
   }
 
   function finish() {
@@ -136,6 +149,8 @@
       stage = 'recommend';
     } else if (stage === 'customTime') {
       stage = customFrom;
+    } else if (stage === 'streakGoal') {
+      stage = answers.plan === 'custom' ? 'customTime' : 'recommend';
     }
   }
 
@@ -147,7 +162,8 @@
     else if (stage === 'question') continueQuestion();
     else if (stage === 'recommend') confirmRecommendedPlan();
     else if (stage === 'choosePlan') confirmChosenPlan();
-    else if (stage === 'customTime' && answers.customMinutes) finish();
+    else if (stage === 'customTime' && answers.customMinutes) stage = 'streakGoal';
+    else if (stage === 'streakGoal') confirmStreakGoal();
   }
 </script>
 
@@ -299,6 +315,30 @@
         {/each}
       </div>
 
+    {:else if stage === 'streakGoal'}
+      {@render askBubble('Commit to your first streak goal', 'One lesson a day keeps the flame alive. A Streak Freeze protects you if life gets busy.')}
+      <div class="flex flex-col gap-3.5 mt-6">
+        {#each STREAK_GOAL_OPTIONS as option}
+          {@const isSelected = selectedStreakGoal === option.days}
+          <button
+            type="button"
+            onclick={() => { playPopSound(); selectedStreakGoal = option.days; }}
+            class="tile w-full text-left p-4 flex items-center gap-4 transition-all {isSelected ? 'tile-selected border-primary! shadow-md ring-2 ring-primary/20' : ''}"
+          >
+            <Icon name="flame" class="w-9 h-9 shrink-0 {isSelected ? 'text-streak' : 'text-node-locked-edge'}" />
+            <div class="flex-1">
+              <span class="text-lg font-black">{option.days} days</span>
+              <p class="text-xs font-bold text-text-muted">{option.label}</p>
+            </div>
+            <div class="w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors {isSelected ? 'border-primary bg-primary text-white' : 'border-border-warm bg-bg-surface'}">
+              {#if isSelected}
+                <Icon name="check" class="w-3.5 h-3.5" />
+              {/if}
+            </div>
+          </button>
+        {/each}
+      </div>
+
     {:else if stage === 'customTime'}
       {@render askBubble('How many minutes a day?', 'Custom sessions adapt within your time budget.')}
       <div class="grid grid-cols-4 gap-3 mt-7">
@@ -341,9 +381,11 @@
         Continue
       </button>
     {:else if stage === 'customTime'}
-      <button type="button" onclick={finish} disabled={!answers.customMinutes} class="btn w-full {answers.customMinutes ? 'btn-primary' : 'btn-disabled'}">
+      <button type="button" onclick={() => (stage = 'streakGoal')} disabled={!answers.customMinutes} class="btn w-full {answers.customMinutes ? 'btn-primary' : 'btn-disabled'}">
         Continue
       </button>
+    {:else if stage === 'streakGoal'}
+      <button type="button" onclick={confirmStreakGoal} class="btn btn-primary w-full">Start my streak</button>
     {/if}
   </div>
 </div>

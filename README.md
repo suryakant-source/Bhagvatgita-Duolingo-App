@@ -38,6 +38,16 @@ An interactive, gamified web application designed to help users learn, understan
 - **Heart Pool**: 5 hearts system to encourage accuracy during quizzes.
 - **XP Rewards**: Earn experience points (+50 XP per lesson) upon completing lessons.
 - **Streak Tracker**: Automatic calculation of daily activity streaks.
+- **Streak Freezes**: Missed a day? An equipped freeze silently protects the streak (calendar snowflake), refilled at streak milestones.
+- **Milestone Chests**: 7/14/30/50/100+ day streaks unlock a celebration with real rewards.
+- **Earn Back**: Return quickly after a break and restore the streak you lost.
+- **Streak Goal**: Commit to a 7/14/30-day goal during onboarding, Duolingo-style.
+
+### ☁️ Cloud Sync (Supabase)
+- Optional email magic-link sign-in backs up all progress (streak, XP, word memory, checkpoints) to Supabase with newest-wins sync across devices.
+- Fully offline-first: without Supabase env vars the app runs local-only on `localStorage`.
+- Row-level security: every user can only read/write their own progress row.
+- Setup: run `supabase/schema.sql` once in your project — see **DEPLOY.md**.
 
 ---
 
@@ -50,7 +60,9 @@ An interactive, gamified web application designed to help users learn, understan
 | **Build Tool** | [Vite 5](https://vitejs.dev) |
 | **Styling** | [Tailwind CSS v4](https://tailwindcss.com) |
 | **Language** | TypeScript |
-| **Storage** | Browser `localStorage` |
+| **Storage** | Browser `localStorage` (offline-first) + Supabase sync |
+| **Backend** | [Supabase](https://supabase.com) (auth + Postgres, RLS) |
+| **Hosting** | Static SPA — Cloudflare Pages (see DEPLOY.md) |
 
 ---
 

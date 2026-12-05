@@ -3,6 +3,7 @@ import { planById, type OnboardingProfile, type PracticePreference, type Difficu
 import { JOURNEY_PAGE_COUNT, journeyVariantFor } from '../data/journey';
 import { gitaData, sectionForLesson } from '../data/gitaData';
 import { PRELUDE_ID } from '../data/philosophy';
+import { emitStateSaved, type SavedState } from './saveBus';
 
 export type { DifficultyTier, LearningMode };
 /** How the verse's language (Hindi, or Sanskrit where a verse has it) is written on screen: Roman letters or Devanagari. */
@@ -36,6 +37,14 @@ export interface SessionResult {
   xpEarned: number;
   streakExtended: boolean;
   goalJustMet: boolean;
+  /** The streak count just reached, when it is one of STREAK_MILESTONES (7, 14, 30, ...) */
+  milestone?: number;
+  /** The streak was saved by a Streak Freeze over the missed day(s) */
+  freezeProtected?: boolean;
+  /** A milestone refilled a Streak Freeze */
+  freezeRefilled?: boolean;
+  /** A broken streak was restored through Earn Back (returned quickly after the break) */
+  earnBackRestored?: boolean;
 }
 
 // Review interval (days) per memory strength: frequent review right after learning,
@@ -58,6 +67,12 @@ export const REPLAY_XP = 15;
 export const PHILOSOPHY_XP = 30;
 export const PHILOSOPHY_REPLAY_XP = 10;
 const PRACTICE_XP = 15;
+
+/** Streak Freeze: silently protects the streak over a missed day. Small cap on purpose —
+ *  bounded forgiveness keeps the streak meaningful (Duolingo caps free users at 2). */
+export const MAX_STREAK_FREEZES = 2;
+/** Streak counts that get the full celebration and a freeze refill */
+export const STREAK_MILESTONES = [7, 14, 30, 50, 100, 200, 365, 500, 730, 1000];
 
 /**
  * Where a learner left off in a verse's journey. Saved after every finished page, so leaving mid-verse
@@ -96,6 +111,11 @@ function daysBetween(fromKey: string, toKey: string): number {
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / DAY_MS);
 }
 
+export function addDays(key: string, n: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return dateKey(new Date(new Date(Date.UTC(y, m - 1, d)).getTime() + n * DAY_MS));
+}
+
 export function isDue(mem: WordMemory | undefined, now = Date.now()): boolean {
   if (!mem) return true;
   return now - mem.lastPracticed >= INTERVAL_DAYS[mem.strength] * DAY_MS;
@@ -129,6 +149,18 @@ class GameState {
   claimedQuests = $state<{ date: string; ids: string[] }>({ date: dateKey(), ids: [] });
   /** Section ids whose unit-completion story reward has already played */
   storiesSeen = $state<string[]>([]);
+  /** Equipped Streak Freezes (0..MAX_STREAK_FREEZES). Deployed silently on a missed day. */
+  streakFreezes = $state(1);
+  /** Dates (YYYY-MM-DD) a freeze protected — shown as snowflakes on the week calendar */
+  freezeDays = $state<string[]>([]);
+  /** The 7/14/30-day streak goal committed to during onboarding, if chosen */
+  streakGoal = $state<number | null>(null);
+  /** A streak that just broke, kept briefly so a quick return can earn it back */
+  brokenStreak = $state<{ count: number; date: string } | null>(null);
+  /** Last day the streak chain was alive, by practice or by freeze */
+  streakKeptUntil = $state<string | null>(null);
+  /** Wall-clock of the last local save; the cloud sync's newest-wins clock. Not reactive. */
+  stateUpdatedAt = 0;
 
   constructor() {
     this.loadState();
@@ -189,50 +221,111 @@ class GameState {
         this.joinedDate = parsed.joinedDate ?? [...(parsed.activeDays ?? [])].sort()[0] ?? dateKey();
         this.claimedQuests = parsed.claimedQuests ?? { date: dateKey(), ids: [] };
         this.storiesSeen = parsed.storiesSeen ?? [];
+        this.streakFreezes = Math.min(MAX_STREAK_FREEZES, parsed.streakFreezes ?? 1);
+        this.freezeDays = parsed.freezeDays ?? [];
+        this.streakGoal = parsed.streakGoal ?? null;
+        this.brokenStreak = parsed.brokenStreak ?? null;
+        this.streakKeptUntil = parsed.streakKeptUntil ?? null;
+        this.stateUpdatedAt = parsed.stateUpdatedAt ?? 0;
 
         // Older saves stored Date.toDateString(); normalize to YYYY-MM-DD
         const last: string | null = parsed.lastActiveDate ?? null;
         this.lastActiveDate =
           last && !/^\d{4}-\d{2}-\d{2}$/.test(last) ? dateKey(new Date(last)) : last;
 
-        // A streak only survives if yesterday or today was active
-        if (this.lastActiveDate && daysBetween(this.lastActiveDate, dateKey()) > 1) {
-          this.streak = 0;
-        }
+        this.reconcileStreak();
       }
     } catch (e) {
       console.error('Failed to load game state:', e);
     }
   }
 
+  /** The full saved shape — what localStorage stores and cloud sync pushes. */
+  serialize(): SavedState {
+    return {
+      hearts: this.hearts,
+      xp: this.xp,
+      streak: this.streak,
+      completedLessons: $state.snapshot(this.completedLessons),
+      philosophyCompleted: $state.snapshot(this.philosophyCompleted),
+      learningMode: this.learningMode,
+      journeyCheckpoint: $state.snapshot(this.journeyCheckpoint),
+      lastActiveDate: this.lastActiveDate,
+      activeDays: $state.snapshot(this.activeDays),
+      difficultyTier: this.difficultyTier,
+      userReflections: $state.snapshot(this.userReflections),
+      themeMode: this.themeMode,
+      wordMemory: $state.snapshot(this.wordMemory),
+      dailyGoal: this.dailyGoal,
+      daily: $state.snapshot(this.daily),
+      onboardingComplete: this.onboardingComplete,
+      profile: this.profile ? $state.snapshot(this.profile) : null,
+      joinedDate: this.joinedDate,
+      claimedQuests: $state.snapshot(this.claimedQuests),
+      storiesSeen: $state.snapshot(this.storiesSeen),
+      streakFreezes: this.streakFreezes,
+      freezeDays: $state.snapshot(this.freezeDays),
+      streakGoal: this.streakGoal,
+      brokenStreak: $state.snapshot(this.brokenStreak),
+      streakKeptUntil: this.streakKeptUntil,
+      stateUpdatedAt: this.stateUpdatedAt
+    };
+  }
+
   saveState() {
     if (!browser) return;
     try {
-      const stateObj = {
-        hearts: this.hearts,
-        xp: this.xp,
-        streak: this.streak,
-        completedLessons: $state.snapshot(this.completedLessons),
-        philosophyCompleted: $state.snapshot(this.philosophyCompleted),
-        learningMode: this.learningMode,
-        journeyCheckpoint: $state.snapshot(this.journeyCheckpoint),
-        lastActiveDate: this.lastActiveDate,
-        activeDays: $state.snapshot(this.activeDays),
-        difficultyTier: this.difficultyTier,
-        userReflections: $state.snapshot(this.userReflections),
-        themeMode: this.themeMode,
-        wordMemory: $state.snapshot(this.wordMemory),
-        dailyGoal: this.dailyGoal,
-        daily: $state.snapshot(this.daily),
-        onboardingComplete: this.onboardingComplete,
-        profile: this.profile ? $state.snapshot(this.profile) : null,
-        joinedDate: this.joinedDate,
-        claimedQuests: $state.snapshot(this.claimedQuests),
-        storiesSeen: $state.snapshot(this.storiesSeen)
-      };
+      this.stateUpdatedAt = Date.now();
+      const stateObj = this.serialize();
       localStorage.setItem('gita_game_state', JSON.stringify(stateObj));
+      emitStateSaved(stateObj);
     } catch (e) {
       console.error('Failed to save game state:', e);
+    }
+  }
+
+  /**
+   * Applies a state pulled from the cloud (newest-wins by stateUpdatedAt) as if it had been
+   * saved here, then re-saves so localStorage and the sync clock agree.
+   */
+  applyRemoteState(remote: Record<string, unknown>, remoteAt: number) {
+    if (remoteAt <= this.stateUpdatedAt) return;
+    try {
+      localStorage.setItem('gita_game_state', JSON.stringify(remote));
+    } catch {
+      // storage full or unavailable — still apply in memory
+    }
+    this.loadState();
+    this.saveState();
+  }
+
+  /**
+   * Run on every load: keeps the streak alive across missed days by silently deploying
+   * equipped Streak Freezes (the learner learns retroactively from the calendar snowflake),
+   * or records the break so a quick return can earn the streak back.
+   */
+  private reconcileStreak() {
+    if (!this.lastActiveDate) return;
+    const today = dateKey();
+    let kept = this.streakKeptUntil ?? this.lastActiveDate;
+    let deployed = false;
+    while (daysBetween(kept, today) > 1 && this.streakFreezes > 0 && this.streak > 0) {
+      kept = addDays(kept, 1);
+      this.streakFreezes -= 1;
+      this.freezeDays = [...this.freezeDays, kept].slice(-60);
+      deployed = true;
+    }
+    if (daysBetween(kept, today) > 1) {
+      // The freeze layer is empty — the streak breaks. Keep it around for Earn Back.
+      if (this.streak >= 3 && !this.brokenStreak) {
+        this.brokenStreak = { count: this.streak, date: today };
+      }
+      this.streak = 0;
+      this.streakKeptUntil = null;
+      if (this.lastActiveDate && daysBetween(this.lastActiveDate, today) > 1) this.saveState();
+    } else {
+      this.streakKeptUntil = kept;
+      if (deployed) this.saveState();
     }
   }
 
@@ -283,6 +376,28 @@ class GameState {
   setDailyGoal(xp: number) {
     this.dailyGoal = xp;
     this.saveState();
+  }
+
+  /** The 7/14/30-day commitment from onboarding (or Settings) */
+  setStreakGoal(days: number | null) {
+    this.streakGoal = days;
+    this.saveState();
+  }
+
+  /** Every day of the current week (Sun→today) was kept alive, by practice or freeze */
+  get perfectWeek(): boolean {
+    const today = new Date();
+    for (let i = 0; i <= today.getDay(); i++) {
+      const key = dateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() + i));
+      if (!this.activeDays.includes(key) && !this.freezeDays.includes(key)) return false;
+    }
+    return true;
+  }
+
+  /** Days until the next milestone, for the streak panel ("5 days to go") */
+  get nextMilestone(): number | null {
+    for (const m of STREAK_MILESTONES) if (m > this.streak) return m;
+    return null;
   }
 
   /**
@@ -355,14 +470,45 @@ class GameState {
     }
   }
 
-  /** Any completed session counts toward the streak. Returns true if today was newly counted. */
-  private recordActivity(): boolean {
+  /**
+   * Any completed session counts toward the streak. The chain extends from the last day it
+   * was kept alive (practice or freeze); a milestone day refills a freeze, and a quick return
+   * after a break earns the old streak back (bounded forgiveness, not a reset to zero trust).
+   */
+  private recordActivity(): {
+    extended: boolean;
+    milestone?: number;
+    earnBackRestored?: boolean;
+    freezeRefilled?: boolean;
+  } {
     const today = dateKey();
-    if (this.lastActiveDate === today) return false;
-    this.streak = this.lastActiveDate && daysBetween(this.lastActiveDate, today) === 1 ? this.streak + 1 : 1;
+    if (this.lastActiveDate === today) return { extended: false };
+    const kept = this.streakKeptUntil ?? this.lastActiveDate;
+    let earnBackRestored = false;
+    if (kept && daysBetween(kept, today) === 1) {
+      this.streak += 1;
+    } else if (
+      this.brokenStreak &&
+      this.brokenStreak.count >= 3 &&
+      daysBetween(this.brokenStreak.date, today) <= 1
+    ) {
+      // Earn Back: returning within about a day of the break restores the streak instead of starting over
+      this.streak = this.brokenStreak.count + 1;
+      earnBackRestored = true;
+    } else {
+      this.streak = 1;
+    }
+    this.brokenStreak = null;
     this.lastActiveDate = today;
+    this.streakKeptUntil = today;
     if (!this.activeDays.includes(today)) this.activeDays = [...this.activeDays, today].slice(-60);
-    return true;
+    const milestone = STREAK_MILESTONES.includes(this.streak) ? this.streak : undefined;
+    let freezeRefilled = false;
+    if (milestone && this.streakFreezes < MAX_STREAK_FREEZES) {
+      this.streakFreezes += 1;
+      freezeRefilled = true;
+    }
+    return { extended: true, milestone, earnBackRestored, freezeRefilled };
   }
 
   /**
@@ -398,10 +544,10 @@ class GameState {
     this.rollDaily();
     this.daily.lessons += 1;
     if (first) this.daily.newLessons += 1;
-    const streakExtended = this.recordActivity();
+    const streak = this.recordActivity();
     const xpEarned = first ? VERSE_XP : REPLAY_XP;
     const goalJustMet = this.addXP(xpEarned);
-    return { xpEarned, streakExtended, goalJustMet };
+    return { xpEarned, streakExtended: streak.extended, goalJustMet, ...streak };
   }
 
   /** Records a finished philosophy session. No words are taught there, so word memory is left alone. */
@@ -411,19 +557,19 @@ class GameState {
     this.rollDaily();
     this.daily.lessons += 1;
     if (first) this.daily.newLessons += 1;
-    const streakExtended = this.recordActivity();
+    const streak = this.recordActivity();
     const xpEarned = first ? PHILOSOPHY_XP : PHILOSOPHY_REPLAY_XP;
     const goalJustMet = this.addXP(xpEarned);
-    return { xpEarned, streakExtended, goalJustMet };
+    return { xpEarned, streakExtended: streak.extended, goalJustMet, ...streak };
   }
 
   completePractice(words: string[], missed: string[]): SessionResult {
     this.updateWordMemory(words, missed);
     this.rollDaily();
     this.daily.practices += 1;
-    const streakExtended = this.recordActivity();
+    const streak = this.recordActivity();
     const goalJustMet = this.addXP(PRACTICE_XP);
-    return { xpEarned: PRACTICE_XP, streakExtended, goalJustMet };
+    return { xpEarned: PRACTICE_XP, streakExtended: streak.extended, goalJustMet, ...streak };
   }
 
   hasSeenStory(sectionId: string): boolean {
@@ -454,9 +600,9 @@ class GameState {
     this.updateWordMemory(words, missed);
     this.rollDaily();
     this.daily.lessons += 1;
-    const streakExtended = this.recordActivity();
+    const streak = this.recordActivity();
     const goalJustMet = this.addXP(JUMP_XP);
-    return { xpEarned: JUMP_XP, streakExtended, goalJustMet };
+    return { xpEarned: JUMP_XP, streakExtended: streak.extended, goalJustMet, ...streak };
   }
 
   /**

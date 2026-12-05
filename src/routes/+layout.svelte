@@ -6,6 +6,7 @@
   import type { OnboardingProfile } from '$lib/data/onboarding';
   import OnboardingFlow from '$lib/components/OnboardingFlow.svelte';
   import BottomNav from '$lib/components/BottomNav.svelte';
+  import { initCloudSync } from '$lib/supabase/sync.svelte';
 
   let { children } = $props();
 
@@ -14,6 +15,7 @@
   let mounted = $state(false);
   onMount(() => {
     mounted = true;
+    initCloudSync();
   });
 
   // Tab screens get the bottom bar; lessons, settings and other drill-in screens don't

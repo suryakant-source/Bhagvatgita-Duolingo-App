@@ -73,7 +73,14 @@
 {#if showStory && pendingStory}
   <StoryReward story={pendingStory} onComplete={handleStoryComplete} />
 {:else if showStreak}
-  <StreakCelebration streak={gameState.streak} activeDays={gameState.activeDays} onContinue={onExit} />
+  <StreakCelebration
+    streak={gameState.streak}
+    activeDays={gameState.activeDays}
+    milestone={sessionResult.milestone}
+    freezeRefilled={sessionResult.freezeRefilled}
+    earnBackRestored={sessionResult.earnBackRestored}
+    onContinue={onExit}
+  />
 {:else}
   <div class="flex-1 overflow-y-auto scrollbar-none flex flex-col items-center justify-center px-6 py-8 text-center relative animate-[fade-in_0.3s_ease-out]">
     <div class="absolute top-[18%] z-10 animate-float-xp font-black text-3xl text-gold flex items-center gap-1 pointer-events-none">

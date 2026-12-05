@@ -1,18 +1,23 @@
-import adapter from '@sveltejs/adapter-vercel';
+import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
-	// Consult https://svelte.dev/docs/kit/integrations
-	// for more information about preprocessors
 	preprocess: vitePreprocess(),
 
 	kit: {
-		// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-		// Using adapter-vercel directly instead of adapter-auto for better control.
-		// Explicitly specify the runtime to support Node 24 build environments.
+		prerender: {
+			// SPA mode: dynamic routes ([lessonId]) are served by the 200.html fallback, not prerendered
+			handleUnseenRoutes: 'ignore'
+		},
+		// Static SPA: every route prerenders to the same shell; the fallback serves client-side routes.
+		// Deploys on Cloudflare Pages (build: `npm run build`, output: `build`) — see DEPLOY.md.
 		adapter: adapter({
-			runtime: 'nodejs22.x'
+			pages: 'build',
+			assets: 'build',
+			fallback: '200.html',
+			precompress: false,
+			strict: true
 		})
 	}
 };
