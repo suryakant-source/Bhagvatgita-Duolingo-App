@@ -12,6 +12,7 @@
 
   const stats = $derived<{ icon: IconName; color: string; value: number; label: string }[]>([
     { icon: 'flame', color: 'text-streak', value: gameState.streak, label: 'Day streak' },
+    { icon: 'trophy', color: 'text-gold', value: gameState.longestStreak, label: 'Longest streak' },
     { icon: 'bolt', color: 'text-gold', value: gameState.xp, label: 'Total XP' },
     { icon: 'book', color: 'text-success', value: gameState.versesLearned.length, label: 'Verses learned' },
     { icon: 'star', color: 'text-info', value: wordsLearned, label: 'Words learned' }

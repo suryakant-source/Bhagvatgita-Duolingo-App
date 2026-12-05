@@ -168,6 +168,8 @@ class GameState {
   streakKeptUntil = $state<string | null>(null);
   /** XP earned per day (YYYY-MM-DD), last 28 days — feeds the profile's weekly chart */
   xpLog = $state<Record<string, number>>({});
+  /** Highest streak ever reached (never lowered by a break or reset-to-zero) */
+  longestStreak = $state(0);
   /** When hearts last dropped/refilled; regeneration is counted from this */
   heartsUpdatedAt = $state(0);
   /** Missed days a freeze just protected (set on load, shown once, not persisted) */
@@ -239,6 +241,7 @@ class GameState {
         this.freezeDays = parsed.freezeDays ?? [];
         this.streakGoal = parsed.streakGoal ?? null;
         this.xpLog = parsed.xpLog ?? {};
+        this.longestStreak = Math.max(parsed.longestStreak ?? 0, parsed.streak ?? 0);
         this.brokenStreak = parsed.brokenStreak ?? null;
         this.streakKeptUntil = parsed.streakKeptUntil ?? null;
         this.heartsUpdatedAt = parsed.heartsUpdatedAt ?? 0;
@@ -284,6 +287,7 @@ class GameState {
       freezeDays: $state.snapshot(this.freezeDays),
       streakGoal: this.streakGoal,
       xpLog: $state.snapshot(this.xpLog),
+      longestStreak: this.longestStreak,
       brokenStreak: $state.snapshot(this.brokenStreak),
       streakKeptUntil: this.streakKeptUntil,
       heartsUpdatedAt: this.heartsUpdatedAt,
@@ -555,6 +559,7 @@ class GameState {
     } else {
       this.streak = 1;
     }
+    this.longestStreak = Math.max(this.longestStreak, this.streak);
     this.brokenStreak = null;
     this.lastActiveDate = today;
     this.streakKeptUntil = today;
@@ -705,6 +710,8 @@ class GameState {
     this.heartsUpdatedAt = 0;
     this.xp = 0;
     this.streak = 0;
+    this.longestStreak = 0;
+    this.xpLog = {};
     this.completedLessons = [];
     this.philosophyCompleted = [];
     this.journeyCheckpoint = {};
