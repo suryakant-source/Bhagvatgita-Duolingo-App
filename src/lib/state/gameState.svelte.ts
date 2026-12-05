@@ -613,12 +613,23 @@ class GameState {
     return this.claimedQuests.date === dateKey() && this.claimedQuests.ids.includes(id);
   }
 
-  claimQuest(id: string, rewardXP: number) {
-    if (this.isQuestClaimed(id)) return;
+  /**
+   * Claims a quest's XP. Claiming every daily quest also refills a Streak Freeze
+   * (Duolingo grants freezes through Daily Quests so protection is already in the pocket).
+   * Returns true when the all-quests freeze was granted.
+   */
+  claimQuest(id: string, rewardXP: number): boolean {
+    if (this.isQuestClaimed(id)) return false;
     const today = dateKey();
     const ids = this.claimedQuests.date === today ? this.claimedQuests.ids : [];
     this.claimedQuests = { date: today, ids: [...ids, id] };
     this.addXP(rewardXP);
+    if (this.claimedQuests.ids.length >= 4 && this.streakFreezes < MAX_STREAK_FREEZES) {
+      this.streakFreezes += 1;
+      this.saveState();
+      return true;
+    }
+    return false;
   }
 
   /** Passing a "Jump here?" test marks every skipped lesson complete, like a placement test. */

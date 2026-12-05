@@ -8,11 +8,13 @@
   const quests = $derived(dailyQuests());
   const doneCount = $derived(quests.filter((q) => q.done).length);
   let justClaimed = $state<string | null>(null);
+  let freezeGranted = $state(false);
 
   function claim(id: string) {
-    gameState.claimQuest(id, QUEST_REWARD_XP);
+    const granted = gameState.claimQuest(id, QUEST_REWARD_XP);
     playSuccessSound();
     justClaimed = id;
+    if (granted) freezeGranted = true;
     setTimeout(() => (justClaimed = null), 1200);
   }
 </script>
@@ -28,10 +30,17 @@
     <div class="flex-1">
       <p class="text-xs font-extrabold uppercase tracking-wider opacity-80">Today's sadhana</p>
       <h2 class="text-2xl font-black leading-tight mt-1">Complete quests to earn rewards!</h2>
-      <p class="text-sm font-bold opacity-85 mt-1">{doneCount} of {quests.length} done</p>
+      <p class="text-sm font-bold opacity-85 mt-1">{doneCount} of {quests.length} done · claim all {quests.length} for a ❄️ Streak Freeze</p>
     </div>
     <Mascot mood="mischievous" size="md" />
   </div>
+
+  {#if freezeGranted}
+    <div class="card p-4 flex items-center gap-3 border-info/50! bg-info/5 animate-pop-in">
+      <span class="text-2xl">❄️</span>
+      <p class="font-black text-sm">All quests claimed — +1 Streak Freeze added to your pocket!</p>
+    </div>
+  {/if}
 
   <div>
     <div class="flex items-center justify-between mb-3">

@@ -1,7 +1,21 @@
 <script lang="ts">
   import { gameState } from '../state/gameState.svelte';
+  import { shareStreakCard } from '../utils/shareCard';
   import Icon from './Icon.svelte';
   import WeekCalendar from './WeekCalendar.svelte';
+
+  let sharing = $state(false);
+  async function share() {
+    if (sharing) return;
+    sharing = true;
+    try {
+      await shareStreakCard(streak);
+    } catch {
+      // share sheet dismissed — nothing to do
+    } finally {
+      sharing = false;
+    }
+  }
 
   let { streak, activeDays, milestone, freezeRefilled, earnBackRestored, onContinue } = $props<{
     streak: number;
@@ -64,7 +78,12 @@
     </div>
   </div>
 
-  <div class="lesson-footer">
+  <div class="lesson-footer flex flex-col gap-3">
     <button onclick={onContinue} class="btn btn-primary w-full">Continue</button>
+    {#if milestone}
+      <button onclick={() => void share()} class="btn btn-secondary w-full" disabled={sharing}>
+        {sharing ? 'Preparing card…' : 'Share your streak'}
+      </button>
+    {/if}
   </div>
 </div>
